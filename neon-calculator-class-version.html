@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Neon Calculator — Class Version</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Chakra+Petch:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * { box-sizing: border-box; }
+
+      :root {
+        --bg: #0d0221;
+        --panel: #1a0533;
+        --screen: #05010f;
+        --cyan: #00f0ff;
+        --pink: #ff2e88;
+        --yellow: #ffe600;
+        --purple: #b967ff;
+        --green: #39ff88;
+        --orange: #ff7a1a;
+        --ink: #ffffff;
+      }
+
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 18px 14px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        background-color: var(--bg);
+        /* Faint arcade grid floor, drawn with repeating lines */
+        background-image:
+          linear-gradient(rgba(0, 240, 255, 0.07) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 46, 136, 0.07) 1px, transparent 1px);
+        background-size: 34px 34px;
+        color: var(--ink);
+        font-family: "Chakra Petch", system-ui, sans-serif;
+        overflow-x: hidden;
+      }
+
+      .cabinet {
+        width: min(100%, 430px);
+        background: var(--panel);
+        border: 4px solid var(--purple);
+        border-radius: 24px;
+        padding: 18px 16px 20px;
+        box-shadow:
+          0 0 0 3px #0d0221,
+          0 0 24px rgba(185, 103, 255, 0.55),
+          0 0 54px rgba(255, 46, 136, 0.30),
+          0 14px 0 rgba(0, 0, 0, 0.45);
+      }
+
+      /* Marquee strip across the top of the cabinet */
+      .marquee {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 2px 2px 14px;
+        font-family: "Orbitron", sans-serif;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .marquee .player { color: var(--cyan); text-shadow: 0 0 8px rgba(0, 240, 255, 0.9); }
+      .marquee .coin { color: var(--yellow); text-shadow: 0 0 8px rgba(255, 230, 0, 0.9); }
+      .marquee .dot {
+        width: 10px; height: 10px; flex: none;
+        border-radius: 50%;
+        background: var(--pink);
+        box-shadow: 0 0 10px var(--pink);
+      }
+
+      /* CRT-style display */
+      .display {
+        background: var(--screen);
+        border: 3px solid var(--cyan);
+        border-radius: 16px;
+        box-shadow:
+          inset 0 0 22px rgba(0, 240, 255, 0.22),
+          0 0 16px rgba(0, 240, 255, 0.45);
+        padding: 14px 16px 16px;
+        margin-bottom: 16px;
+        min-height: 104px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: flex-end;
+        text-align: right;
+        overflow: hidden;
+        position: relative;
+      }
+      /* Scanlines over the screen */
+      .display::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.045) 0,
+          rgba(255, 255, 255, 0.045) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      }
+      .previous {
+        min-height: 1.4em;
+        font-size: 1.05rem;
+        font-weight: 500;
+        color: var(--purple);
+        text-shadow: 0 0 8px rgba(185, 103, 255, 0.8);
+        word-break: break-all;
+      }
+      .current {
+        font-family: "Orbitron", sans-serif;
+        font-size: clamp(2rem, 11vw, 2.9rem);
+        font-weight: 800;
+        line-height: 1.15;
+        color: var(--green);
+        text-shadow: 0 0 10px rgba(57, 255, 136, 0.85), 0 0 26px rgba(57, 255, 136, 0.4);
+        word-break: break-all;
+      }
+      .current.error {
+        font-family: "Chakra Petch", sans-serif;
+        font-size: clamp(1.35rem, 7vw, 1.8rem);
+        color: var(--yellow);
+        text-shadow: 0 0 10px rgba(255, 230, 0, 0.85);
+      }
+
+      /* Chunky arcade buttons */
+      .keys {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 11px;
+      }
+      button {
+        appearance: none;
+        min-height: 64px;
+        min-width: 0;
+        padding: 8px 2px;
+        border: 3px solid var(--cyan);
+        border-radius: 15px;
+        background: #24064d;
+        color: #fff;
+        font-family: "Orbitron", sans-serif;
+        font-size: 1.45rem;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+        box-shadow: 0 6px 0 rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 240, 255, 0.25);
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        user-select: none;
+      }
+      button:active {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 18px rgba(0, 240, 255, 0.5);
+      }
+      button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+      }
+
+      .op {
+        border-color: var(--pink);
+        background: #3d0530;
+        color: #ffd7ea;
+        box-shadow: 0 6px 0 rgba(0, 0, 0, 0.55), 0 0 12px rgba(255, 46, 136, 0.35);
+      }
+      .op:active { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 46, 136, 0.6); }
+
+      .clear {
+        border-color: var(--orange);
+        background: #3d1503;
+        color: #ffe3cc;
+        box-shadow: 0 6px 0 rgba(0, 0, 0, 0.55), 0 0 12px rgba(255, 122, 26, 0.35);
+      }
+      .clear:active { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 122, 26, 0.6); }
+
+      .backspace {
+        border-color: var(--purple);
+        background: #2b0a4d;
+        color: #ecd9ff;
+        box-shadow: 0 6px 0 rgba(0, 0, 0, 0.55), 0 0 12px rgba(185, 103, 255, 0.35);
+      }
+      .backspace:active { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 18px rgba(185, 103, 255, 0.6); }
+
+      .equals {
+        grid-row: span 2;
+        border-color: var(--yellow);
+        background: #3d3603;
+        color: var(--yellow);
+        font-size: 1.9rem;
+        box-shadow: 0 6px 0 rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 230, 0, 0.4);
+      }
+      .equals:active { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 22px rgba(255, 230, 0, 0.65); }
+
+      .zero { grid-column: span 2; }
+
+      .hint {
+        margin: 15px 2px 0;
+        text-align: center;
+        font-size: 0.85rem;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        color: #c9b8ff;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        button:active { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="cabinet" aria-label="Calculator">
+      <div class="marquee" aria-hidden="true">
+        <span class="player">★ Player 1</span>
+        <span class="dot"></span>
+        <span class="coin">Insert coin ★</span>
+      </div>
+
+      <div class="display">
+        <div class="previous" id="previous-operand"></div>
+        <div class="current" id="current-operand" aria-live="polite">0</div>
+      </div>
+
+      <div class="keys">
+        <button type="button" class="clear" data-action="clear" aria-label="Clear">C</button>
+        <button type="button" class="backspace" data-action="delete" aria-label="Backspace">←</button>
+        <button type="button" class="op" data-operator="÷" aria-label="Divide">÷</button>
+        <button type="button" class="op" data-operator="×" aria-label="Multiply">×</button>
+
+        <button type="button" data-number="7">7</button>
+        <button type="button" data-number="8">8</button>
+        <button type="button" data-number="9">9</button>
+        <button type="button" class="op" data-operator="-" aria-label="Subtract">−</button>
+
+        <button type="button" data-number="4">4</button>
+        <button type="button" data-number="5">5</button>
+        <button type="button" data-number="6">6</button>
+        <button type="button" class="op" data-operator="+" aria-label="Add">+</button>
+
+        <button type="button" data-number="1">1</button>
+        <button type="button" data-number="2">2</button>
+        <button type="button" data-number="3">3</button>
+        <button type="button" class="equals" data-action="equals" aria-label="Equals">=</button>
+
+        <button type="button" class="zero" data-number="0">0</button>
+        <button type="button" data-number="." aria-label="Decimal point">.</button>
+      </div>
+
+      <p class="hint">Keyboard works too — numbers, + − * /, Enter, Backspace, Esc</p>
+    </main>
+
+    <script>
+      // ============================================================
+      // The class approach
+      // ------------------------------------------------------------
+      // Instead of loose variables and functions scattered around
+      // the page, everything the calculator knows and does lives
+      // inside one Calculator class. The buttons below don't do
+      // any maths themselves — they just call a method on the
+      // calculator, and the calculator updates its own display.
+      // That makes the logic easy to read, reuse, and test: you
+      // can create a Calculator, call its methods, and check the
+      // result without touching the page at all.
+      // ============================================================
+      class Calculator {
+        // The constructor runs once when a calculator is created.
+        // It remembers the two display elements (optional, so the
+        // class can be tested without a page) and starts cleared.
+        constructor(previousOperandTextElement, currentOperandTextElement) {
+          this.previousOperandTextElement = previousOperandTextElement;
+          this.currentOperandTextElement = currentOperandTextElement;
+          this.clear();
+        }
+
+        // Reset everything back to a blank calculator.
+        clear() {
+          this.currentOperand = '';
+          this.previousOperand = '';
+          this.operation = undefined;
+          this.error = '';
+        }
+
+        // Backspace: remove the last character typed.
+        delete() {
+          if (this.error) {
+            this.clear();
+            return;
+          }
+          this.currentOperand = this.currentOperand.slice(0, -1);
+        }
+
+        // Add a digit (or the decimal point) to the number being typed.
+        appendNumber(number) {
+          // After an error, typing a number starts a fresh sum.
+          if (this.error) this.clear();
+          // Only one decimal point per number.
+          if (number === '.' && this.currentOperand.includes('.')) return;
+          // Replace a lone leading zero instead of growing "007".
+          if (this.currentOperand === '0' && number !== '.') {
+            this.currentOperand = number;
+            return;
+          }
+          this.currentOperand = this.currentOperand.toString() + number.toString();
+        }
+
+        // An operator (+ − × ÷) was pressed: stash the current
+        // number and remember which operation to do next.
+        chooseOperator(operation) {
+          if (this.error) return;
+          if (this.currentOperand === '' && this.previousOperand === '') return;
+          // Pressing a second operator in a row just swaps it,
+          // so tapping + then − changes your mind, not the sum.
+          if (this.currentOperand === '') {
+            this.operation = operation;
+            return;
+          }
+          // Chained sums: if there's already a pending operation,
+          // finish it first (25 + 30 + 10 works step by step).
+          if (this.previousOperand !== '') {
+            this.compute();
+            if (this.error) return;
+          }
+          this.operation = operation;
+          this.previousOperand = this.currentOperand;
+          this.currentOperand = '';
+        }
+
+        // Do the pending operation and put the answer on screen.
+        compute() {
+          const prev = parseFloat(this.previousOperand);
+          const current = parseFloat(this.currentOperand);
+          // Nothing complete to calculate yet.
+          if (isNaN(prev) || isNaN(current)) return;
+
+          let computation;
+          switch (this.operation) {
+            case '+':
+              computation = prev + current;
+              break;
+            case '-':
+              computation = prev - current;
+              break;
+            case '×':
+              computation = prev * current;
+              break;
+            case '÷':
+              // Friendly message instead of Infinity or NaN.
+              if (current === 0) {
+                this.clear();
+                this.error = "Can't divide by zero";
+                return;
+              }
+              computation = prev / current;
+              break;
+            default:
+              return;
+          }
+
+          // Trim floating-point noise (0.1 + 0.2 should show 0.3).
+          computation = parseFloat(computation.toPrecision(12));
+          this.currentOperand = computation.toString();
+          this.operation = undefined;
+          this.previousOperand = '';
+        }
+
+        // Format a number for the screen: commas in the whole part,
+        // decimals left exactly as typed.
+        getDisplayNumber(number) {
+          const stringNumber = number.toString();
+          const integerDigits = parseFloat(stringNumber.split('.')[0]);
+          const decimalDigits = stringNumber.split('.')[1];
+          let integerDisplay;
+          if (isNaN(integerDigits)) {
+            integerDisplay = '';
+          } else {
+            integerDisplay = integerDigits.toLocaleString('en', {
+              maximumFractionDigits: 0,
+            });
+          }
+          if (decimalDigits != null) {
+            return `${integerDisplay}.${decimalDigits}`;
+          }
+          return integerDisplay;
+        }
+
+        // Paint the calculator's state onto the display elements.
+        updateDisplay() {
+          if (!this.currentOperandTextElement) return;
+          if (this.error) {
+            this.currentOperandTextElement.textContent = this.error;
+            this.currentOperandTextElement.classList.add('error');
+            this.previousOperandTextElement.textContent = '';
+            return;
+          }
+          this.currentOperandTextElement.classList.remove('error');
+          this.currentOperandTextElement.textContent =
+            this.currentOperand === ''
+              ? '0'
+              : this.getDisplayNumber(this.currentOperand);
+          if (this.operation != null) {
+            this.previousOperandTextElement.textContent =
+              `${this.getDisplayNumber(this.previousOperand)} ${this.operation}`;
+          } else {
+            this.previousOperandTextElement.textContent = '';
+          }
+        }
+      }
+
+      // --- Wiring: connect the buttons to one Calculator instance ---
+      const previousOperandTextElement = document.getElementById('previous-operand');
+      const currentOperandTextElement = document.getElementById('current-operand');
+      const calculator = new Calculator(
+        previousOperandTextElement,
+        currentOperandTextElement
+      );
+
+      document.querySelectorAll('[data-number]').forEach((button) => {
+        button.addEventListener('click', () => {
+          calculator.appendNumber(button.dataset.number);
+          calculator.updateDisplay();
+        });
+      });
+
+      document.querySelectorAll('[data-operator]').forEach((button) => {
+        button.addEventListener('click', () => {
+          calculator.chooseOperator(button.dataset.operator);
+          calculator.updateDisplay();
+        });
+      });
+
+      document.querySelector('[data-action="equals"]').addEventListener('click', () => {
+        calculator.compute();
+        calculator.updateDisplay();
+      });
+
+      document.querySelector('[data-action="clear"]').addEventListener('click', () => {
+        calculator.clear();
+        calculator.updateDisplay();
+      });
+
+      document.querySelector('[data-action="delete"]').addEventListener('click', () => {
+        calculator.delete();
+        calculator.updateDisplay();
+      });
+
+      // Keyboard support: same methods, different input.
+      document.addEventListener('keydown', (event) => {
+        const key = event.key;
+        if (/^[0-9.]$/.test(key)) {
+          calculator.appendNumber(key);
+        } else if (key === '+' || key === '-') {
+          calculator.chooseOperator(key);
+        } else if (key === '*' || key === 'x') {
+          calculator.chooseOperator('×');
+        } else if (key === '/') {
+          event.preventDefault();
+          calculator.chooseOperator('÷');
+        } else if (key === 'Enter' || key === '=') {
+          event.preventDefault();
+          calculator.compute();
+        } else if (key === 'Backspace') {
+          calculator.delete();
+        } else if (key === 'Escape') {
+          calculator.clear();
+        } else {
+          return;
+        }
+        calculator.updateDisplay();
+      });
+
+      calculator.updateDisplay();
+    </script>
+  </body>
+</html>
